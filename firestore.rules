@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isSelf(userId) { return signedIn() && request.auth.uid == userId; }
+
+    match /users/{userId} {
+      allow create: if isSelf(userId)
+        && request.resource.data.role in ['patient', 'doctor'];
+      allow read: if isSelf(userId);
+      allow update: if isSelf(userId)
+        && request.resource.data.role == resource.data.role;
+      allow delete: if false;
+
+      match /readings/{readingId} {
+        allow read: if isSelf(userId);
+        allow create: if isSelf(userId)
+          && request.resource.data.keys().hasAll([
+            'heartRate','spo2','temperature','systolic','diastolic','timestamp','source'
+          ]);
+        allow update, delete: if false;
+      }
+    }
+  }
+}
